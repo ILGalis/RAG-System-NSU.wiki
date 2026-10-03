@@ -1,5 +1,5 @@
 # RAG-System NSU
-##Introduction
+## Introduction
 At NSU, course materials live in Google Classroom: lectures, methodical guides, presentations, and supplementary files. To find an answer, a student has to open the classroom, guess which file contains the needed information, and search inside it. This is slow and fragmented, so students often turn to the internet, classmates, or the instructor - and get incomplete or unverified answers.
 
 ## Relevance
