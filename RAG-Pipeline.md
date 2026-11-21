@@ -66,7 +66,7 @@ for item in embedded_chunks:
 ```
 
 No Qdrant storage calls are made. The Python vectors and associated chunk data
-are intended for Week 5 ingestion. EmbeddedChunk holds the original mutable
+are used for document ingestion. EmbeddedChunk holds the original mutable
 chunk object; callers should avoid changing its content after embedding.
 
 ### Input and error policy
@@ -135,7 +135,7 @@ The project adapter was successfully run with the real model and returned
 the local Mac: a single vector had dimension 2560, and two input chunks
 produced two vectors while preserving their association with the source chunks.
 
-## Week 6 · Retrieval and grounded answers
+## Retrieval and grounded answers
 
 `RAGService.ask(question, space_id=...)` embeds the question using the same embedding backend as indexing. It retrieves up to five chunks from the caller-authorized space and sends the question and up to 2,000 characters per chunk to DeepSeek V4.1 Flash via OpenRouter.
 
