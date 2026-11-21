@@ -62,7 +62,7 @@ requests. See `rag_eval/datasets/README.md` for the command examples.
 
 ## Robustness and integration checks
 
-The Week 8 working copy passed 53 autonomous RAG tests and 51 existing
+The tested working copy passed 53 autonomous RAG tests and 51 existing
 parser, chunking and embedding regression tests. Ruff passed for app/rag,
 rag_eval and rag_tests. The added tests cover standalone sparse isolation,
 idempotent ingestion, empty inputs/documents, safe Backend error mapping,
