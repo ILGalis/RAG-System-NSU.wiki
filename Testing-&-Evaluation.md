@@ -118,3 +118,19 @@ The measured configuration reduced top-five coverage and increased latency.
 Keep hybrid RRF as the default. The optional reranker remains available for
 further evaluation. These conclusions apply to this small study-guide dataset,
 this model, its truncation limit and 50-candidate budget.
+
+## Answer prompt experiment
+
+A full 30-question run tested an instruction to answer briefly, avoid
+additional facts from memory, and provide a source-supported hint when an
+exercise solution is absent. Main-question correctness fell from 21/25 in
+the preceding run to 17/25. Two responses contradicted the expected answer
+(guide-007 and guide-016). Citation validation rejected six responses:
+three overlength quotes, two duplicate references, and one text mismatch.
+All five out-of-scope questions received the expected abstention.
+
+The previous prompt was restored because this experiment did not support
+keeping the change. Both runs generated fresh responses, so the measured
+difference does not isolate the causal effect of wording. The remaining
+failures require further work on citation generation and semantic grounding.
+All 53 autonomous RAG tests passed after restoring the prompt.
