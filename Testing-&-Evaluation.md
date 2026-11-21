@@ -1,4 +1,4 @@
-
+# Testing & Evaluation
 
 ## Offline verification
 
@@ -59,3 +59,62 @@ Run `python -m rag_eval.retrieval` and `python -m rag_eval.answers` with
 and parsed-text fingerprints. The retrieval runner uses no LLM, while the
 answer runner requires `OPENROUTER_API_KEY` and can make up to 30 billable
 requests. See `rag_eval/datasets/README.md` for the command examples.
+
+## Robustness and integration checks
+
+The Week 8 working copy passed 53 autonomous RAG tests and 51 existing
+parser, chunking and embedding regression tests. Ruff passed for app/rag,
+rag_eval and rag_tests. The added tests cover standalone sparse isolation,
+idempotent ingestion, empty inputs/documents, safe Backend error mapping,
+reranking order and invalid scores, and rejection of cross-space candidates
+before scoring. Model loading and paid calls are mocked.
+
+A local GitHub Actions definition performs dependency installation, Ruff,
+RAG tests, independent parser/embedding regressions, and import checks for
+PRs targeting dev. Its remote execution is pending user-managed GitHub
+configuration. Requirements now include PyMuPDF, used by the existing PDF
+parser. Fresh dependency installation has not been verified in this session.
+
+The extended retrieval report includes dense, sparse and hybrid metrics,
+plus saved hybrid candidates. A separate reranking command adds the fourth
+mode. The study-guide comparison across all four modes remains pending.
+
+## Standalone sparse retrieval measurement
+
+All three modes completed the same 25 answerable questions using 53 chunks.
+The encoder and source fingerprints match the earlier study-guide baseline.
+
+| Mode | Recall@5 | MRR@5 | nDCG@5 | Median search |
+| --- | ---: | ---: | ---: | ---: |
+| Dense | 0.960 | 0.813 | 0.851 | 3.72 ms |
+| Sparse BM25-style | 0.920 | 0.728 | 0.776 | 1.27 ms |
+| Hybrid RRF | 1.000 | 0.895 | 0.921 | 9.46 ms |
+
+Dense missed guide-009. Sparse missed guide-015 and guide-019. Hybrid covered
+every labeled passage in the first five results. Each hybrid record saves
+50 candidates for the separate reranking experiment. Median question
+embedding time was 130 ms, excluded from search times. These scores describe
+one guide and one labeled passage per question. Reranking results are pending.
+
+## Reranking comparison
+
+The saved 50 hybrid candidates per question were scored on CPU using
+cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 with sentence-transformers 6.3.0,
+batch size 4 and a 512-token input limit.
+
+| Mode | Recall@5 | MRR@5 | nDCG@5 | Median search plus reranking |
+| --- | ---: | ---: | ---: | ---: |
+| Hybrid RRF | 1.000 | 0.895 | 0.921 | 9.46 ms |
+| Hybrid plus MiniLM | 0.960 | 0.887 | 0.905 | 1803.02 ms |
+
+Reranking improved the first relevant rank for guide-013 and guide-022,
+worsened it for guide-019 and guide-020, and moved guide-009 outside the
+first five. The exact rank beyond five is not recorded. The remaining
+20 questions kept the same first relevant rank. The first inference took
+approximately 211 seconds including lazy model loading. Other questions
+took approximately 1.7 to 1.9 seconds for reranking.
+
+The measured configuration reduced top-five coverage and increased latency.
+Keep hybrid RRF as the default. The optional reranker remains available for
+further evaluation. These conclusions apply to this small study-guide dataset,
+this model, its truncation limit and 50-candidate budget.
