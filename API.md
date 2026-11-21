@@ -33,6 +33,3 @@ embedding_failed, storage_failed, retrieval_failed, generation_failed,
 generation_timeout, rate_limited and rag_failed. Retryability describes a
 possible retry, with no automatic paid retries in the RAG layer.
 
-Participant A still needs to wire these entry points to routes, authorize
-each operation, map error codes to HTTP responses, and agree on upload and
-document revision ownership. Participant C consumes those Backend responses.
