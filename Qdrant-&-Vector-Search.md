@@ -122,3 +122,31 @@ FastAPI, MLX installation or model download is needed for these checks.
 Pinned client: qdrant-client 1.15.1. Server Query API requires Qdrant >=1.10;
 remote server compatibility has not been exercised. Existing Compose is unchanged.
 
+## Week 6 · Question retrieval
+
+Qdrant stores named cosine dense vectors (2,560 dimensions by default) and sparse lexical vectors with BM25-style term weights and Qdrant IDF. Reciprocal rank fusion combines the dense and sparse candidate lists. The exact `space_id` filter applies to each branch and the final query. Questions without lexical tokens use scoped dense search.
+
+The retrieval service rejects results from outside the requested space. A separate reranker is planned. Evaluate it on labeled course questions against the current RRF baseline before selecting a model.
+
+## Standalone sparse search and optional reranking
+
+VectorStore.search_sparse exposes the existing BM25-style hashed lexical
+encoder and Qdrant IDF independently of dense embeddings. Exact space_id
+filtering applies to every query. This baseline uses a fixed reference
+length of 200 tokens and global collection IDF.
+
+Retriever optionally accepts CrossEncoderReranker, using
+cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 on CPU. It scores up to 50 scoped
+RRF candidates before selecting the final five. The model loads lazily
+once per instance. The optional sentence-transformers dependency and model
+weights are needed only for real reranking. The default retrieval path
+continues to use RRF until measured results justify enabling the reranker.
+
+The evaluation runner saves hybrid candidates in its local JSON report.
+rag_eval.reranking scores that report in a separate process, allowing the
+embedding process to exit first. The report includes reranker latency,
+configuration and sentence-transformers version. First-call latency includes
+model loading. The study-guide run measured sparse Recall@5 of 0.92 and hybrid Recall@5
+of 1.00. CPU MiniLM reranking reduced Recall@5 to 0.96 and increased median
+search plus reranking to 1.80 seconds. Hybrid RRF remains the default.
+See Testing & Evaluation for the full comparison and limitations.
