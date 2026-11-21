@@ -150,9 +150,9 @@ documents, embedding/storage failures and generation errors. It returns
 safe messages suitable for mapping to HTTP responses. Search rejects
 cross-space hits before context construction or optional reranking.
 
-Generated responses must stay concise and address the question using the
-excerpts. Exercise answers should offer a source-supported hint when a
-complete solution is absent. This updated instruction has passed offline
-regressions; its effect on live answer quality still needs measurement.
+A prompt experiment requesting concise answers and source-supported hints
+was evaluated on the study guide. Main-question correctness fell from 21/25
+to 17/25 in one paired comparison of separate generations, so the previous
+prompt was restored. Additional prompt improvements need further evaluation.
 Verbatim quotations tolerate only whitespace differences and are recovered
 from the original chunk. Semantic entailment still requires evaluation.
