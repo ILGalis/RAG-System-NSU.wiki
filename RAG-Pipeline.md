@@ -134,3 +134,25 @@ The project adapter was successfully run with the real model and returned
 `(1, 2560)` with norm `1.0002030314805876`. The expanded demo also passed on
 the local Mac: a single vector had dimension 2560, and two input chunks
 produced two vectors while preserving their association with the source chunks.
+
+## Week 6 · Retrieval and grounded answers
+
+`RAGService.ask(question, space_id=...)` embeds the question using the same embedding backend as indexing. It retrieves up to five chunks from the caller-authorized space and sends the question and up to 2,000 characters per chunk to DeepSeek V4.1 Flash via OpenRouter.
+
+The model synthesizes an answer in the language of the question. The service checks that citation markers match retrieved sources and that each short quote appears verbatim in the excerpt sent to the model. Document identifiers, filenames, pages, and chunk offsets come from stored metadata. Empty retrieval or model abstention yields `found=false` and an empty source list.
+
+The prompt treats document instructions as untrusted data. Citation validation establishes provenance. A genuine quote can still accompany an unsupported claim, and prompt injection can still influence generation.
+
+## Robustness and context selection
+
+The Backend integration boundary validates input and distinguishes empty
+documents, embedding/storage failures and generation errors. It returns
+safe messages suitable for mapping to HTTP responses. Search rejects
+cross-space hits before context construction or optional reranking.
+
+Generated responses must stay concise and address the question using the
+excerpts. Exercise answers should offer a source-supported hint when a
+complete solution is absent. This updated instruction has passed offline
+regressions; its effect on live answer quality still needs measurement.
+Verbatim quotations tolerate only whitespace differences and are recovered
+from the original chunk. Semantic entailment still requires evaluation.
