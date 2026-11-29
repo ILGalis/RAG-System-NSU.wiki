@@ -1,7 +1,7 @@
 ## Collection contract
 
 Collection: `rag_chunks_v1`. Named vector `dense`: 2560 dimensions, Cosine,
-for `majentik/Qwen3-Embedding-4B-MLX-4bit`. Named sparse vector `lexical`:
+for `Qwen/Qwen3-Embedding-4B`. Named sparse vector `lexical`:
 Qdrant IDF modifier. Tests may explicitly select smaller dense dimensions.
 `ensure_collection()` creates missing collections and rejects incompatible dense
 size/distance or missing/incompatible sparse configuration without deleting data.
@@ -75,7 +75,7 @@ finally:
     client.close()
 ```
 
-For real ingestion use Week 4 `embed_chunks(chunks, backend)` and for queries use
+For real ingestion use `embed_chunks(chunks, backend)` and for queries use
 `backend.embed_text(query)`. The storage module does not construct a model backend.
 Returned `SearchHit` contains point ID, score, space/document references and a
 reconstructed `DocumentChunk`, suitable for a later reranker and citation assembly.
@@ -99,7 +99,7 @@ Changing lexical configuration requires full reindexing. Before claiming full
 architecture readiness, evaluate a production BM25/sparse encoder on representative
 Russian/English questions, decide on per-space statistics, and implement/evaluate
 an actual reranker after fusion. **No reranker or retrieval-quality benchmark is
-implemented in Week 5.** Functional tests establish correctness, not answer quality.
+included in the storage component.** Functional tests establish correctness, not answer quality.
 
 Official Query API reference:
 https://qdrant.tech/documentation/hybrid-queries/
@@ -122,7 +122,7 @@ FastAPI, MLX installation or model download is needed for these checks.
 Pinned client: qdrant-client 1.15.1. Server Query API requires Qdrant >=1.10;
 remote server compatibility has not been exercised. Existing Compose is unchanged.
 
-## Week 6 · Question retrieval
+## Question retrieval
 
 Qdrant stores named cosine dense vectors (2,560 dimensions by default) and sparse lexical vectors with BM25-style term weights and Qdrant IDF. Reciprocal rank fusion combines the dense and sparse candidate lists. The exact `space_id` filter applies to each branch and the final query. Questions without lexical tokens use scoped dense search.
 
@@ -150,3 +150,39 @@ model loading. The study-guide run measured sparse Recall@5 of 0.92 and hybrid R
 of 1.00. CPU MiniLM reranking reduced Recall@5 to 0.96 and increased median
 search plus reranking to 1.80 seconds. Hybrid RRF remains the default.
 See Testing & Evaluation for the full comparison and limitations.
+
+## Embedding migration safety
+
+New points carry embedding_model=Qwen/Qwen3-Embedding-4B. Collection
+initialization, writes and searches reject points with a missing or different
+embedding_model label. Existing MLX points must be reindexed before this
+collection can be used by the new backend. This check preserves the collection
+name used by Backend deletion code and leaves old data intact.
+
+The label identifies the expected model. Callers are responsible for using
+the documented original Qwen encoder with matching settings for documents
+and queries. It does not detect arbitrary external writers that mislabel
+vectors or all possible same-model configuration changes.
+
+## Source identity and original-model migration
+
+The canonical chunk identity is the Qdrant point UUID, deterministically
+derived from [space_id, document_id, chunk_index]. Returned point identity
+is checked against the payload. Equal filenames, repeated text and overlapping
+chunks do not merge document identities. Source text, original filename,
+available page coverage, offsets and metadata remain associated with the
+same point. Missing or invalid page and identity metadata causes safe failure.
+
+app.rag.reindex.reindex_space reconstructs chunks from a scoped source index,
+embeds them with the original Qwen backend, and writes them to a different
+collection. It preserves the same point IDs and metadata and verifies source
+and target fingerprints. Its CLI is rag_eval.reindex, with explicit URL,
+source/target collection names and space_id. It leaves the source intact.
+No collection activation or Backend configuration changes occur in this
+operation. A partially written target can be retried when its records still
+match the source.
+
+The existing collection guard rejects legacy model labels. The live Qdrant
+index was unavailable from the agent session during implementation, so
+migration of deployed data is not confirmed. Local original-model
+inference and in-memory ingestion/search passed the user's smoke check.
