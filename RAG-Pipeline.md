@@ -1,139 +1,35 @@
 ## Embeddings
 
-### Architecture
+The current backend is QwenEmbeddingBackend from app/rag/embeddings.py.
+It loads the original Qwen/Qwen3-Embedding-4B weights using Sentence
+Transformers and PyTorch. Output vectors have 2,560 dimensions and are
+L2-normalized. Quantized MLX inference has been replaced.
 
-`ParsedDocument → DocumentChunk[] → EmbeddingBackend → embedding vectors`
+embed(texts) encodes document passages with an empty prompt.
+embed_text(question) uses the model's supplied query prompt, following the
+official Qwen retrieval example. Sentence Transformers supplies the model's
+pooling. Inputs are validated before loading the model. Empty batches return
+an empty list. Loading and inference failures raise EmbeddingError.
 
-`app/rag/embeddings.py` defines a framework-independent `EmbeddingBackend`
-protocol with `embed_text(text)` and `embed(texts)`. Both return ordinary Python
-lists of floats. `embed_chunks(chunks, backend)` pairs each vector with the
-original `DocumentChunk` in an `EmbeddedChunk`; filenames, page numbers,
-character offsets and metadata remain available through `.chunk`. Input order
-is preserved. The chunking algorithm is unchanged.
+The model loads once per backend instance. Reuse that instance in a worker.
+Default batch size is 1 and maximum input length is 512 tokens. Longer inputs
+are truncated. Automatic device selection tries CUDA, MPS and CPU in that
+order. Accelerators use FP16 weights; CPU uses FP32 weights. Neither path uses
+integer quantization. The original-model smoke check passed on the local Mac with 24 GB RAM.
 
-### Local model and installation
+The runtime dependencies are listed separately in requirements-embeddings.txt.
+Ordinary tests mock the inference runtime. The explicit
+rag_eval.embedding_smoke check loads the real model and checks its output,
+in-memory Qdrant ingestion, retrieval and space isolation.
 
-The current model is `majentik/Qwen3-Embedding-4B-MLX-4bit`, a 4-bit MLX
-conversion of Qwen3-Embedding-4B producing 2560-dimensional vectors. MLX was
-selected to run the quantized model on Apple Silicon with 8 GB unified memory.
-The original non-quantized model is deferred until more memory is available.
+The MLXEmbeddingBackend import remains as a compatibility alias for Backend
+callers. It constructs QwenEmbeddingBackend and loads the original model.
+Participant A should replace that import and reuse a shared instance rather
+than constructing a model per document.
 
-Use Python 3.12 on a Metal-capable Apple Silicon Mac and activate the project's
-virtual environment. Install the optional backend separately:
-
-```bash
-python -m pip install 'mlx-embeddings==0.1.0'
-```
-
-The adapter was checked against that installed version. `mlx-lm` is not imported
-by the embedding component. The first non-empty call may download model weights
-from Hugging Face; network access and adequate disk space are required unless
-the model is cached. Importing the component and running unit tests do not load
-MLX or download weights. A headless or sandboxed session may lack Metal access.
-
-### Configuration and use
-
-```python
-from app.rag.embeddings import EmbeddingConfig, MLXEmbeddingBackend
-
-config = EmbeddingConfig(
-    model_name="majentik/Qwen3-Embedding-4B-MLX-4bit",
-    dimension=2560,
-    batch_size=1,
-    max_length=512,
-)
-backend = MLXEmbeddingBackend(config)
-vector = backend.embed_text("Linear algebra studies vector spaces.")
-vectors = backend.embed(["First text.", "Second text."])
-```
-
-`vector` has shape `(2560,)`; `vectors` has shape `(2, 2560)` as nested Python
-lists. The model and tokenizer load lazily once per backend instance. Reuse the
-instance rather than creating one per chunk. The adapter consumes MLX Qwen3's
-`text_embeds`, which uses attention-mask-aware last-token pooling and L2
-normalization. It checks row count, configured dimension, finite values and a
-norm within 0.01 of 1.0, allowing quantization rounding.
-
-```python
-from app.rag.embeddings import embed_chunks
-
-# chunks is the existing list returned by chunk_document(document).
-embedded_chunks = embed_chunks(chunks, backend)
-for item in embedded_chunks:
-    vector = item.vector
-    source_name = item.chunk.source_name
-    page_numbers = item.chunk.page_numbers
-```
-
-No Qdrant storage calls are made. The Python vectors and associated chunk data
-are used for document ingestion. EmbeddedChunk holds the original mutable
-chunk object; callers should avoid changing its content after embedding.
-
-### Input and error policy
-
-- `embed` accepts a sequence of strings, not a bare string or generator.
-- `embed_text` accepts one string and returns one vector.
-- An empty batch returns `[]` without loading the model.
-- Empty or whitespace-only strings are rejected with `ValueError`. No rows are
-  silently dropped; the entire input is validated before inference.
-- Non-string elements and invalid container types raise `TypeError`.
-- Configuration requires a non-blank model name and positive integer sizes.
-- Dependency, Metal and model-loading failures raise `EmbeddingError` with the
-  original exception chained. A failed load can be retried on the same instance.
-- Inference and invalid-output failures also raise `EmbeddingError`, identifying
-  the starting input index of the failed batch. No partial result is returned.
-
-### RAM and token limits
-
-The default inference batch size is 1 for the current 8 GB machine. Larger input
-lists are processed sequentially in bounded batches, with one shared model.
-This limits simultaneous inference inputs, but is not a guarantee against an
-out-of-memory error. All returned vectors accumulate in CPU-side Python lists.
-The default tokenizer limit is 512 tokens; longer texts are truncated by MLX.
-Character-based chunks do not guarantee a token limit. Review truncation and
-retrieval quality on representative course materials before indexing them.
-Use one backend sequentially in one worker; concurrent use is not coordinated.
-
-### Query encoding and future replacement
-
-The same interface can encode document text and caller-formatted queries.
-The adapter does not add query instructions automatically. A future query
-pipeline must apply and evaluate the model's recommended task-specific query
-format consistently; retrieval quality has not yet been evaluated here.
-
-To replace MLX with an original-model backend, implement `EmbeddingBackend`'s
-methods, preserving input order, normalized outputs and the documented error
-and input policy, then inject that backend into `embed_chunks` and other callers.
-No parser or chunker rewrite is needed. A second backend is not implemented.
-
-Regenerate stored document embeddings when changing model versions, weights,
-quantization or incompatible encoding configurations. Even vectors of equal
-dimension are not automatically compatible. Record the model/version and
-encoding settings alongside the future index, and use a compatible model for
-queries. Index persistence and compatibility enforcement belong to later work.
-
-### Verification
-
-Fast offline tests:
-
-```bash
-python -m pytest -q tests/test_embeddings.py
-```
-
-They fake MLX, cover single and batch inputs, ordering, model reuse, validation,
-errors, chunk association and replacement with a fake backend. They do not
-require a GPU or download the model.
-
-Optional real-model demo (explicitly run on the local Mac):
-
-```bash
-python -m examples.embedding_demo
-```
-
-The project adapter was successfully run with the real model and returned
-`(1, 2560)` with norm `1.0002030314805876`. The expanded demo also passed on
-the local Mac: a single vector had dimension 2560, and two input chunks
-produced two vectors while preserving their association with the source chunks.
+Stored MLX vectors require reindexing with the original model. Historical
+retrieval and answer scores describe the earlier MLX index. Model comparison
+is outside the requested migration.
 
 ## Retrieval and grounded answers
 
@@ -156,3 +52,64 @@ to 17/25 in one paired comparison of separate generations, so the previous
 prompt was restored. Additional prompt improvements need further evaluation.
 Verbatim quotations tolerate only whitespace differences and are recovered
 from the original chunk. Semantic entailment still requires evaluation.
+
+## Deterministic source validation
+
+The answer service copies retrieval results before generation and checks
+space, source identity, page metadata and chunk offsets. Conflicting metadata
+for the same point is rejected. Repeated identical retrieval hits are
+deduplicated; equal text from different documents retains separate references.
+The database adapter verifies the point UUID against space_id, document_id
+and chunk_index before returning a source.
+
+Generated quotations must match the actual excerpt sent to the model, including
+the 2,000-character context limit. Whitespace variation is matched back to
+the original substring. Case changes, punctuation changes, fabricated text
+and invalid references are rejected. Quotes are limited to 240 characters
+before and after recovery. Quotes repeated under one reference are combined
+when the original covering span fits 240 characters. Otherwise they remain
+separate verified fragments in quote and supporting_quotes within one source
+record. The length limit applies to each fragment.
+
+Quote offsets are calculated from the original chunk. Legacy unspecified
+chunk offsets produce null absolute quote offsets. The source's page numbers
+retain chunk-level coverage. The service normalizes model abstention to the
+standard empty-source response and rejects found=true without valid evidence.
+
+## Grounding policy and limitations
+
+The existing prompt permits synthesis and reasoning supported by the
+retrieved material. Citation validation establishes source provenance and
+does not prove logical entailment of every sentence. This update adds no
+blanket prohibition on derived answers. Review whether multi-passage
+conclusions and exercise hints follow from the available theory. A complete
+exercise solution requiring external information is unsupported by this
+policy. Semantic errors, including contradictions accompanied by genuine
+quotes, require answer-quality review. The ordinary regression suite uses
+fake providers and cannot establish the real model's semantic accuracy.
+
+## Source quote selection
+
+The context now includes quote_options generated deterministically from
+the actual excerpts. Each option has an ID, its source ref and a short
+verbatim quote. DeepSeek synthesizes the answer and selects one quote_id per
+cited ref. The service checks the ID and its document association and
+constructs the source object from trusted metadata and the original text.
+Options are bounded to 240 characters. Unrecognized or reassigned option IDs
+are rejected. This duplicates some excerpt text in the model input and can
+increase input token usage.
+
+Legacy free-text quote completions still undergo the same deterministic
+validation. Selecting a genuine quote does not prove that the generated claim
+follows from it. In particular, contradictory yes/no answers remain an
+answer-quality risk requiring live review.
+
+Quote options prefer sentence and paragraph boundaries, so a complete
+definition shorter than the quote limit remains selectable as a single
+option. Sentences longer than the limit use smaller original fragments.
+Model selection still needs review for whether the chosen text supports
+the complete answer.
+
+The prompt additionally asks for a complete factual conclusion and a check
+that yes/no wording agrees with it. This is an instruction to the generator;
+it does not provide a deterministic semantic guarantee.
