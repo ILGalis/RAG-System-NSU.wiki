@@ -71,13 +71,14 @@ before scoring. Model loading and paid calls are mocked.
 
 A local GitHub Actions definition performs dependency installation, Ruff,
 RAG tests, independent parser/embedding regressions, and import checks for
-PRs targeting dev. Its remote execution is pending user-managed GitHub
-configuration. Requirements now include PyMuPDF, used by the existing PDF
-parser. Fresh dependency installation has not been verified in this session.
+PRs targeting dev. The published commit 1e1cb29 passed both GitHub checks, rag and
+test-backend. The RAG workflow successfully installed its dependencies and ran
+Ruff, autonomous tests and import checks. Requirements include PyMuPDF,
+used by the PDF parser.
 
 The extended retrieval report includes dense, sparse and hybrid metrics,
 plus saved hybrid candidates. A separate reranking command adds the fourth
-mode. The study-guide comparison across all four modes remains pending.
+mode. Measurements across all four modes are recorded in the sections below.
 
 ## Standalone sparse retrieval measurement
 
@@ -94,7 +95,7 @@ Dense missed guide-009. Sparse missed guide-015 and guide-019. Hybrid covered
 every labeled passage in the first five results. Each hybrid record saves
 50 candidates for the separate reranking experiment. Median question
 embedding time was 130 ms, excluded from search times. These scores describe
-one guide and one labeled passage per question. Reranking results are pending.
+one guide and one labeled passage per question. The reranking comparison is recorded below.
 
 ## Reranking comparison
 
@@ -170,8 +171,8 @@ The source collection remains intact and target activation is explicit.
 
 The answer evaluation runner now serializes sources through to_dict(), including
 chunk_id and exact quote offsets, and records the embedding model, generation
-model and source fingerprint per row. A new full original-model answer report
-is still pending. Historical MLX evaluation numbers do not establish the quality
+model and source fingerprint per row. The full original-model answer run and targeted follow-up
+are recorded below. Historical MLX evaluation numbers do not establish the quality
 of the new encoder or the source-validation changes.
 
 ## Original-model source validation run
@@ -192,7 +193,7 @@ After this run, generation was changed to select a server-provided quote_id
 rather than reproduce the quotation text. Existing raw-quote parsing remains
 supported. The updated suite passed 155 autonomous tests. Tests cover bounded
 verbatim options, invalid IDs, cross-document option reassignment, and repeated
-option IDs. Live validation of this change is pending.
+option IDs. Targeted and full live results are recorded below.
 
 ## Quote selection follow-up
 
@@ -206,8 +207,8 @@ sentences and did not cover all additional claims.
 Quote options were subsequently refined to prefer sentence and paragraph
 boundaries. Long sentences still use bounded verbatim fragments. A regression
 test checks that a complete short definition is not cut merely because it
-follows another sentence. All 156 autonomous tests passed. Full live
-validation of the final boundary change remains pending.
+follows another sentence. All 156 autonomous tests passed. The full live
+run following the boundary change is recorded in the next section.
 
 ## Full quote-selection regression run
 
