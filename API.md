@@ -1,4 +1,4 @@
-# API
+
 
 The internal Python entry point is `RAGService.ask(question, space_id=...)`. The caller must verify the user's access to the space before invoking the service. The result contains `answer`, `found`, and `sources`. Each source includes a citation reference, point and document IDs, filename, page numbers, chunk offsets, and a verified quote.
 
