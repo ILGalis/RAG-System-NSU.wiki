@@ -134,3 +134,99 @@ keeping the change. Both runs generated fresh responses, so the measured
 difference does not isolate the causal effect of wording. The remaining
 failures require further work on citation generation and semantic grounding.
 All 53 autonomous RAG tests passed after restoring the prompt.
+
+## Original Qwen backend migration
+
+The migration passed 109 autonomous tests across rag_tests and the existing
+parser, chunking and embedding test modules. Ruff passed for the RAG and
+evaluation modules and the updated embedding tests. The tests mock PyTorch
+and Sentence Transformers, cover CPU and accelerator dtype selection, query
+and document prompts, batch order, lazy model reuse, invalid outputs, and
+legacy collection rejection. No model weights are downloaded by these tests.
+
+The explicit original-model smoke check passed on the user's Mac with 24 GB RAM.
+It returned dimension 2560, L2 norm 1.0000573201871616, the expected document
+and successful space isolation. Migration of deployed documents remains pending.
+Historical model scores are retained as historical results.
+
+## Source integrity regressions
+
+The current working copy passed 147 autonomous tests covering RAG and the
+independent parser/chunking/embedding modules. Ruff passed for app/rag,
+rag_eval, rag_tests and tests/test_embeddings.py. Dependency deprecation
+warnings from PyMuPDF's bindings remain visible. The tests download no model
+weights and make no paid calls.
+
+Source coverage includes multiple documents with equal text, multiple
+supporting passages, PDF chunks spanning pages, missing page information,
+original upload names, malformed or mismatched IDs, duplicate citations,
+whitespace recovery, unsupported questions, empty context, invalid response
+fields, context truncation and cross-space isolation. It also checks that
+external mutation cannot change captured source metadata during generation.
+
+Migration tests cover preservation of point IDs and metadata, a scoped target,
+idempotent retries, partial failures and detection of concurrent source changes.
+The source collection remains intact and target activation is explicit.
+
+The answer evaluation runner now serializes sources through to_dict(), including
+chunk_id and exact quote offsets, and records the embedding model, generation
+model and source fingerprint per row. A new full original-model answer report
+is still pending. Historical MLX evaluation numbers do not establish the quality
+of the new encoder or the source-validation changes.
+
+## Original-model source validation run
+
+The 30-question live run used Qwen/Qwen3-Embedding-4B and DeepSeek V4.1 Flash.
+Of 25 answerable questions, 18 produced accepted responses. Manual review
+found 17 main answers matching the reference and one contradictory yes/no
+answer (guide-007). Seven responses were rejected: three overlength
+quotations, two combined spans over the limit, and two text mismatches.
+All five out-of-scope cases received the expected abstention.
+
+All 27 returned citations were checked against the parsed DOCX, including
+exact quote offsets, chunk UUID, filename, chunk offsets and missing page
+metadata. These checks confirm provenance. The count of matching main
+answers does not establish support for every additional claim.
+
+After this run, generation was changed to select a server-provided quote_id
+rather than reproduce the quotation text. Existing raw-quote parsing remains
+supported. The updated suite passed 155 autonomous tests. Tests cover bounded
+verbatim options, invalid IDs, cross-document option reassignment, and repeated
+option IDs. Live validation of this change is pending.
+
+## Quote selection follow-up
+
+The targeted live run covered guide-001, guide-007, guide-010, guide-011,
+guide-015, guide-017, guide-018 and guide-022. All eight returned found=true
+with no citation-validation errors, and their main answers matched the
+references. This is a targeted subset and cannot be combined with earlier
+results as a new full-dataset score. Some selected quotations ended inside
+sentences and did not cover all additional claims.
+
+Quote options were subsequently refined to prefer sentence and paragraph
+boundaries. Long sentences still use bounded verbatim fragments. A regression
+test checks that a complete short definition is not cut merely because it
+follows another sentence. All 156 autonomous tests passed. Full live
+validation of the final boundary change remains pending.
+
+## Full quote-selection regression run
+
+The complete 30-case original-model run produced 22 accepted responses to
+the 25 answerable questions. Manual main-answer review found 21 matching
+the reference and one contradictory opening in guide-007. Three responses
+(guide-015, guide-017, guide-022) were rejected because the combined span of
+individually verified quotations exceeded the limit. All five out-of-scope
+questions received the expected abstention.
+
+All 33 returned source records were independently checked against the
+original parsed text, chunk IDs, source names, page coverage and offsets.
+This establishes provenance without proving every additional generated claim.
+
+The combined-span rejection was subsequently corrected by retaining separate
+verified fragments under supporting_quotes. The generator prompt also asks
+for consistency between yes/no wording and the factual conclusion. The 156
+autonomous tests passed after these changes. The targeted live follow-up on
+guide-007, guide-015, guide-017 and guide-022 passed all four cases.
+Their main answers matched the references, and all six returned quote
+fragments, including supporting_quotes, matched the original parsed text and
+absolute offsets. This is a follow-up result, not a new full-dataset score.
