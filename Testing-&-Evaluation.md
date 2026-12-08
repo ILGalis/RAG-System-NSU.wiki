@@ -1,5 +1,4 @@
 
-
 ## Offline verification
 
 Install `requirements-rag.txt` and run `python -m pytest rag_tests`. The
@@ -231,3 +230,31 @@ guide-007, guide-015, guide-017 and guide-022 passed all four cases.
 Their main answers matched the references, and all six returned quote
 fragments, including supporting_quotes, matched the original parsed text and
 absolute offsets. This is a follow-up result, not a new full-dataset score.
+
+## Presentation and Markdown parsing regressions
+
+The working copy passed 196 autonomous tests across rag_tests and the
+independent PDF/DOCX/TXT/parser/chunking/embedding test modules. Ruff passed
+for app/rag, rag_eval and rag_tests. The existing PyMuPDF binding deprecation
+warnings remain visible. No embedding model download, GPU or paid API was
+required.
+
+New cases cover actual generated PPTX packages with placeholders, nested
+grouped text, table rows, merged cells, empty slides and original slide
+numbers. Markdown tests cover BOM/UTF-8, CRLF preservation, headings, lists,
+fenced code, links, empty input and decoding failures. Shared regressions
+cover corrupt office/PDF content, encrypted PDF, file access failures, NUL
+bytes, wrong extensions and missing files. In-memory Qdrant tests verify
+both new formats through ingestion, retrieval, citations and space isolation.
+
+The existing study guide's parsed-text SHA-256 was checked and remains
+identical, preserving its evaluation evidence offsets. Empty DOCX table
+documents no longer create false extractable content. The new dependency is
+python-pptx>=1,<2, verified locally with version 1.0.2. CI installs it through
+requirements-rag.txt and automatically collects the new rag_tests module.
+Remote CI execution for this change is pending publication by the user.
+
+Parsing follows shape-tree order within slides and general character-based
+chunking for Markdown. OCR, slide rendering and geometry-aware reading order
+are outside this verification. HTTP upload acceptance remains dependent on
+Participant A and upload UI support on Participant C.
