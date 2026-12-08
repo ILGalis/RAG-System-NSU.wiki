@@ -11,11 +11,7 @@ official Qwen retrieval example. Sentence Transformers supplies the model's
 pooling. Inputs are validated before loading the model. Empty batches return
 an empty list. Loading and inference failures raise EmbeddingError.
 
-The model loads once per backend instance. Reuse that instance in a worker.
-Default batch size is 1 and maximum input length is 512 tokens. Longer inputs
-are truncated. Automatic device selection tries CUDA, MPS and CPU in that
-order. Accelerators use FP16 weights; CPU uses FP32 weights. Neither path uses
-integer quantization. The original-model smoke check passed on the local Mac with 24 GB RAM.
+The pipeline uses Qwen3-Embedding-4B to embed document chunks and search queries. Each worker should reuse one embedding backend instance so the model loads only once per worker. By default, the model processes up to 512 tokens per input and truncates longer inputs.
 
 The runtime dependencies are listed separately in requirements-embeddings.txt.
 Ordinary tests mock the inference runtime. The explicit
