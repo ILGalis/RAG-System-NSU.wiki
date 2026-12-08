@@ -113,3 +113,19 @@ the complete answer.
 The prompt additionally asks for a complete factual conclusion and a check
 that yes/no wording agrees with it. This is an instruction to the generator;
 it does not provide a deterministic semantic guarantee.
+
+## Expanded ingestion formats
+
+RAGApplication.ingest_document supports PDF, DOCX, TXT, PPTX and Markdown.
+Each parser returns the same ParsedDocument representation for chunking and
+the existing Qwen3-Embedding-4B backend. PPTX slides reuse ParsedPage with
+actual slide numbers. Chunk metadata and serialized sources identify slide
+references through reference_kind=slide; PDF references use page and files
+without page data use null. Source page_numbers describe all pages/slides
+covered by the chunk, while quote offsets identify the exact text span.
+
+Markdown retains its source syntax and character positions. Its citations
+refer to raw decoded text. Empty input and image-only content are rejected at
+ingestion before embeddings. Malformed files have a shared safe parser error
+with chained developer diagnostics. Backend upload acceptance for the new
+extensions requires Participant A's changes listed in Document Processing.
