@@ -125,3 +125,13 @@ quote retains the first selected fragment and supporting_quotes contains the
 other fragments, each with its own verified offsets. No intervening text is
 invented or silently substituted. This additive field is serialized by
 to_dict(); consumers can display all fragments as evidence for the same ref.
+
+## Page and slide references
+
+Serialized AnswerSource includes the additive reference_kind field.
+For PPTX it is slide, and page_numbers contains original slide numbers.
+For other sources with page coverage it is page. Sources without page/slide
+coverage use null and an empty page_numbers list. The field distinguishes
+source labels; page_numbers retains its existing representation for API
+compatibility. Source identity, quote offsets and supporting_quotes follow
+the same contract across all supported formats.
